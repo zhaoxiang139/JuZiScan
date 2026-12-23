@@ -84,7 +84,7 @@ fun SettingsScreen(
             Divider()
             SettingRow("会员服务协议", "", { onLegalDocClick(LegalDocType.MemberServiceAgreement) })
             Divider()
-            SettingRow("关于桔子扫描", "v$appVersion", { onLegalDocClick(LegalDocType.AboutUs) })
+            SettingRow("关于二毛扫描", "v$appVersion", { onLegalDocClick(LegalDocType.AboutUs) })
         }
         Spacer(Modifier.height(28.dp))
     }
