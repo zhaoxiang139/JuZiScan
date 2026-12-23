@@ -60,10 +60,10 @@ fun preparePreviewBitmap(source: Bitmap, maxSide: Int = 1280): Bitmap {
 }
 
 fun defaultDocumentQuad(): List<PointF> = listOf(
-    PointF(0.08f, 0.08f),
-    PointF(0.92f, 0.08f),
-    PointF(0.92f, 0.92f),
-    PointF(0.08f, 0.92f)
+    PointF(0.0f, 0.0f),
+    PointF(1.0f, 0.0f),
+    PointF(1.0f, 1.0f),
+    PointF(0.0f, 1.0f)
 )
 
 fun rotateQuadClockwise(quad: List<PointF>): List<PointF> {

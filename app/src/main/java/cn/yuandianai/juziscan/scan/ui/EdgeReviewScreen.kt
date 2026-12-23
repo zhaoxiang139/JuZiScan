@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -35,6 +36,7 @@ import kotlin.math.min
 fun EdgeReviewScreen(
     bitmap: Bitmap,
     quad: List<PointF>,
+    detectionWarning: String? = null,
     onQuadChange: (List<PointF>) -> Unit,
     onBack: () -> Unit,
     onAuto: () -> Unit,
@@ -84,6 +86,14 @@ fun EdgeReviewScreen(
                 .navigationBarsPadding()
                 .padding(top = 10.dp, bottom = 16.dp)
         ) {
+            if (detectionWarning != null) {
+                Text(
+                    text = detectionWarning,
+                    color = Color(0xFFB45309),
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

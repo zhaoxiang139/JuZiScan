@@ -438,12 +438,14 @@ private fun ScannerFlowScreen(
         val latestIsCapturing by rememberUpdatedState(isCapturing)
         val latestIsProcessingPreview by rememberUpdatedState(isProcessingPreview)
         var selectedDocumentFilter by remember { mutableStateOf(DocumentFilter.Enhance) }
-        var selectedIdCardFilter by remember { mutableStateOf(IdCardFilter.CardEnhance) }
+        var selectedIdCardFilter by remember { mutableStateOf(IdCardFilter.Original) }
+        var edgeDetectionWarning by remember { mutableStateOf<String?>(null) }
 
         fun clearEditorAfterUse() {
             sourceBitmap = null
             reviewBitmap = null
             editableQuad = emptyList()
+            edgeDetectionWarning = null
             correctionMode = SimpleDocumentScanner.CorrectionMode.AUTO
         }
 
@@ -1477,7 +1479,11 @@ private fun ScannerFlowScreen(
                         EdgeReviewScreen(
                             bitmap = reviewBmp,
                             quad = editableQuad,
-                            onQuadChange = { editableQuad = it },
+                            detectionWarning = edgeDetectionWarning,
+                            onQuadChange = {
+                                editableQuad = it
+                                edgeDetectionWarning = null
+                            },
                             onBack = {
                                 clearEditorAfterUse()
                                 if (replacingIndex != null) {
@@ -1492,14 +1498,20 @@ private fun ScannerFlowScreen(
                                 }
                             },
                             onAuto = {
-                                editableQuad = SimpleDocumentScanner.detectDocumentQuad(context, reviewBmp)
-                                    ?: emptyList()
-                                if (editableQuad.size != 4) {
-                                    Toast.makeText(context, "模型未识别到边缘，请手动调整", Toast.LENGTH_SHORT).show()
+                                val detectedQuad = SimpleDocumentScanner.detectDocumentQuad(context, reviewBmp)
+                                if (detectedQuad != null && detectedQuad.size == 4) {
+                                    editableQuad = detectedQuad
+                                    edgeDetectionWarning = null
+                                } else {
+                                    // Keep the full image selectable so the user can manually set all four corners.
+                                    editableQuad = defaultDocumentQuad()
+                                    edgeDetectionWarning = "未能识别完整边缘，请手动拖动四角选择文件范围。当前显示的是整张照片范围。"
+                                    Toast.makeText(context, "未识别完整边缘，请手动选择", Toast.LENGTH_LONG).show()
                                 }
                             },
                             onFill = {
                                 editableQuad = defaultDocumentQuad()
+                                edgeDetectionWarning = null
                             },
                             onRotate = {
                                 val oldSource = sourceBitmap

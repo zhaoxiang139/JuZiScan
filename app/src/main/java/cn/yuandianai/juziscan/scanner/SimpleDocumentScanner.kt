@@ -582,12 +582,15 @@ object SimpleDocumentScanner {
             cn.yuandianai.juziscan.scan.IdCardFilter.Brighten -> SelectableFilter.BRIGHTEN
             cn.yuandianai.juziscan.scan.IdCardFilter.RemoveMoire -> SelectableFilter.MOIRE
             cn.yuandianai.juziscan.scan.IdCardFilter.Grayscale -> SelectableFilter.GRAY
+            cn.yuandianai.juziscan.scan.IdCardFilter.BlackWhite -> SelectableFilter.BLACK_WHITE
+            cn.yuandianai.juziscan.scan.IdCardFilter.RemoveGlare -> SelectableFilter.DEGLARE
         })
 
-    private enum class SelectableFilter { ORIGINAL, RECEIPT, BRIGHTEN, CLEAN, TEXT, GRAY, ENHANCE, SHADOW, MOIRE }
+    private enum class SelectableFilter { ORIGINAL, RECEIPT, BRIGHTEN, CLEAN, TEXT, GRAY, ENHANCE, SHADOW, MOIRE, BLACK_WHITE, DEGLARE }
 
     private fun applySelectableFilter(source: Bitmap, filter: SelectableFilter): Bitmap {
         if (filter == SelectableFilter.ORIGINAL) return source
+        if (filter == SelectableFilter.DEGLARE) return reduceGlareHighlights(source)
         if (filter == SelectableFilter.ENHANCE || filter == SelectableFilter.RECEIPT) {
             val enhanced = enhanceDocument(source)
             if (filter == SelectableFilter.ENHANCE) return enhanced
@@ -618,6 +621,12 @@ object SimpleDocumentScanner {
                 SelectableFilter.GRAY -> {
                     Imgproc.cvtColor(input, gray, Imgproc.COLOR_RGBA2GRAY)
                     Imgproc.cvtColor(gray, output, Imgproc.COLOR_GRAY2RGBA)
+                }
+                SelectableFilter.BLACK_WHITE -> {
+                    Imgproc.cvtColor(input, gray, Imgproc.COLOR_RGBA2GRAY)
+                    Imgproc.GaussianBlur(gray, temp, Size(3.0, 3.0), 0.0)
+                    Imgproc.threshold(temp, background, 0.0, 255.0, Imgproc.THRESH_BINARY or Imgproc.THRESH_OTSU)
+                    Imgproc.cvtColor(background, output, Imgproc.COLOR_GRAY2RGBA)
                 }
                 SelectableFilter.SHADOW -> {
                     Imgproc.GaussianBlur(input, background, Size(41.0, 41.0), 0.0)
@@ -651,10 +660,46 @@ object SimpleDocumentScanner {
             var r = Color.red(c); var g = Color.green(c); var b = Color.blue(c)
             when (filter) {
                 SelectableFilter.BRIGHTEN -> { r = (r * 1.10f + 18).toInt().coerceAtMost(255); g = (g * 1.10f + 18).toInt().coerceAtMost(255); b = (b * 1.10f + 18).toInt().coerceAtMost(255) }
-                SelectableFilter.GRAY, SelectableFilter.TEXT -> { val y = (0.299f*r + 0.587f*g + 0.114f*b).toInt().coerceIn(0,255); val v = if (filter == SelectableFilter.TEXT) if (y > 168) 255 else 0 else y; r=v; g=v; b=v }
+                SelectableFilter.GRAY, SelectableFilter.TEXT, SelectableFilter.BLACK_WHITE -> {
+                    val y = (0.299f*r + 0.587f*g + 0.114f*b).toInt().coerceIn(0,255)
+                    val v = when (filter) {
+                        SelectableFilter.TEXT -> if (y > 168) 255 else 0
+                        SelectableFilter.BLACK_WHITE -> if (y > 150) 255 else 0
+                        else -> y
+                    }
+                    r=v; g=v; b=v
+                }
                 else -> Unit
             }
             pixels[i] = Color.argb(a, r, g, b)
+        }
+        result.setPixels(pixels, 0, result.width, 0, 0, result.width, result.height)
+        return result
+    }
+
+    /** Reduces very bright, nearly-white specular highlights. It cannot recreate details fully hidden by glare. */
+    private fun reduceGlareHighlights(source: Bitmap): Bitmap {
+        val result = source.copy(Bitmap.Config.ARGB_8888, true)
+        val pixels = IntArray(result.width * result.height)
+        result.getPixels(pixels, 0, result.width, 0, 0, result.width, result.height)
+        for (i in pixels.indices) {
+            val color = pixels[i]
+            val a = Color.alpha(color)
+            val r = Color.red(color)
+            val g = Color.green(color)
+            val b = Color.blue(color)
+            val maxChannel = max(r, max(g, b))
+            val minChannel = min(r, min(g, b))
+            val saturation = maxChannel - minChannel
+            if (maxChannel >= 225 && saturation <= 38) {
+                // Compress the brightest neutral highlights while preserving their channel balance.
+                val target = (225 + (maxChannel - 225) * 0.42f).roundToInt().coerceIn(0, 255)
+                val scale = target.toFloat() / maxChannel.coerceAtLeast(1)
+                pixels[i] = Color.argb(a,
+                    (r * scale).roundToInt().coerceIn(0, 255),
+                    (g * scale).roundToInt().coerceIn(0, 255),
+                    (b * scale).roundToInt().coerceIn(0, 255))
+            }
         }
         result.setPixels(pixels, 0, result.width, 0, 0, result.width, result.height)
         return result

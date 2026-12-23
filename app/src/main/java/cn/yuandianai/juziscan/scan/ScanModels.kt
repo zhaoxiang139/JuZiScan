@@ -155,7 +155,9 @@ enum class IdCardFilter(val label: String) {
     RemoveShadow("去阴影"),
     Brighten("增亮"),
     RemoveMoire("去屏纹"),
-    Grayscale("灰度")
+    Grayscale("灰度"),
+    BlackWhite("转黑白"),
+    RemoveGlare("去反光")
 }
 
 enum class WatermarkStyleOption(val label: String) {
